@@ -11,3 +11,6 @@ yarn-debug.log*
 yarn-error.log*
 coverage
 *.local
+.env
+.env.*
+!.env.example

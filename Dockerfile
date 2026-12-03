@@ -15,6 +15,7 @@ COPY . .
 RUN npm run build
 
 FROM node:22.23.5-bookworm-slim AS runner
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -26,12 +27,10 @@ ENV NITRO_PORT=3000
 ENV NITRO_HOST=0.0.0.0
 ENV DATABASE_URL=/data/gym-tracker.db
 
-# Keep node_modules (including drizzle-kit) so migrations can run at container startup.
-COPY --from=deps /app/node_modules ./node_modules
-COPY package.json package-lock.json ./
 COPY drizzle ./drizzle
-COPY drizzle.config.ts ./drizzle.config.ts
 COPY --from=build /app/.output ./.output
+COPY --from=deps /app/node_modules/drizzle-orm ./.output/server/node_modules/drizzle-orm
+COPY scripts/migrate-production.mjs ./.output/server/migrate-production.mjs
 
 RUN mkdir -p /data && chown -R node:node /app /data
 
@@ -41,4 +40,4 @@ USER node
 EXPOSE 3000
 
 # Safe to run on every boot; migrations are idempotent.
-CMD ["sh", "-c", "npm run db:migrate && node .output/server/index.mjs"]
+CMD ["sh", "-c", "node .output/server/migrate-production.mjs && node .output/server/index.mjs"]
